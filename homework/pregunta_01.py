@@ -6,68 +6,53 @@ Escriba el codigo que ejecute la accion solicitada en cada pregunta.
 """
 
 
+import os
+import zipfile
+import pandas as pd
+
 def pregunta_01():
-    """
-    La información requerida para este laboratio esta almacenada en el
-    archivo "files/input.zip" ubicado en la carpeta raíz.
-    Descomprima este archivo.
+    # Ruta del zip original
+    zip_path = "files/input.zip"
+    input_dir = "files/input"
+    output_dir = "files/output"
 
-    Como resultado se creara la carpeta "input" en la raiz del
-    repositorio, la cual contiene la siguiente estructura de archivos:
+    # Crear la carpeta output si no existe
+    os.makedirs(output_dir, exist_ok=True)
 
+    # Si la carpeta input no existe, descomprimir
+    if not os.path.exists(input_dir):
+        with zipfile.ZipFile(zip_path, "r") as z:
+            z.extractall("files/")
 
-    ```
-    train/
-        negative/
-            0000.txt
-            0001.txt
-            ...
-        positive/
-            0000.txt
-            0001.txt
-            ...
-        neutral/
-            0000.txt
-            0001.txt
-            ...
-    test/
-        negative/
-            0000.txt
-            0001.txt
-            ...
-        positive/
-            0000.txt
-            0001.txt
-            ...
-        neutral/
-            0000.txt
-            0001.txt
-            ...
-    ```
+    # Función para recorrer carpetas y armar un dataframe
+    def build_dataset(split_name):
+        base_path = os.path.join(input_dir, split_name)
 
-    A partir de esta informacion escriba el código que permita generar
-    dos archivos llamados "train_dataset.csv" y "test_dataset.csv". Estos
-    archivos deben estar ubicados en la carpeta "output" ubicada en la raiz
-    del repositorio.
+        registros = []
 
-    Estos archivos deben tener la siguiente estructura:
+        # Cada carpeta tiene: positive / negative / neutral
+        for sentiment in ["negative", "positive", "neutral"]:
+            folder = os.path.join(base_path, sentiment)
 
-    * phrase: Texto de la frase. hay una frase por cada archivo de texto.
-    * sentiment: Sentimiento de la frase. Puede ser "positive", "negative"
-      o "neutral". Este corresponde al nombre del directorio donde se
-      encuentra ubicado el archivo.
+            for filename in sorted(os.listdir(folder)):
+                if filename.endswith(".txt"):
+                    filepath = os.path.join(folder, filename)
 
-    Cada archivo tendria una estructura similar a la siguiente:
+                    with open(filepath, "r", encoding="utf-8") as f:
+                        phrase = f.read().strip()
 
-    ```
-    |    | phrase                                                                                                                                                                 | target   |
-    |---:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|:---------|
-    |  0 | Cardona slowed her vehicle , turned around and returned to the intersection , where she called 911                                                                     | neutral  |
-    |  1 | Market data and analytics are derived from primary and secondary research                                                                                              | neutral  |
-    |  2 | Exel is headquartered in Mantyharju in Finland                                                                                                                         | neutral  |
-    |  3 | Both operating profit and net sales for the three-month period increased , respectively from EUR16 .0 m and EUR139m , as compared to the corresponding quarter in 2006 | positive |
-    |  4 | Tampere Science Parks is a Finnish company that owns , leases and builds office properties and it specialises in facilities for technology-oriented businesses         | neutral  |
-    ```
+                    registros.append({
+                        "phrase": phrase,
+                        "target": sentiment
+                    })
 
+        return pd.DataFrame(registros)
 
-    """
+    # Crear datasets
+    train_df = build_dataset("train")
+    test_df = build_dataset("test")
+
+    # Guardar en output
+    train_df.to_csv(os.path.join(output_dir, "train_dataset.csv"), index=False)
+    test_df.to_csv(os.path.join(output_dir, "test_dataset.csv"), index=False)
+
